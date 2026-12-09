@@ -3,20 +3,20 @@
 ## Overview
 
 ```
-client ─HTTP─▶ documents ─outbox─▶ RabbitMQ ─▶ processing ─▶ extracted text in MinIO
+client ─HTTP─▶ documents ─outbox─▶ Kafka ─▶ processing ─▶ extracted text in Garage
                  ▲     ▲               │  │          │
-                 │     └─ status ──────┘  │          └─ processing.* events ─▶ RabbitMQ
+                 │     └─ status ──────┘  │          └─ processing.* events ─▶ Kafka
    gRPC (p4) ────┘                        ├─▶ search   (index · GET /search)
    from search                            └─▶ audit    (log   · GET /audit)
 
-documents stores metadata in Postgres and blobs in MinIO.
+documents stores metadata in Postgres and blobs in Garage (S3-compatible).
 Temporal (phase 5): workers in documents (review, retention) and processing (pipeline).
 ```
 
 Main flows:
 
-1. **Upload** — client → documents (HTTP). The version row and an outbox row are written in one transaction; the blob goes to MinIO; the relay publishes `documents.version.uploaded.v1`.
-2. **Extraction** — processing consumes the upload event, reads the blob, extracts text, stores it in MinIO, publishes `processing.text.extracted.v1` or `.failed.v1`.
+1. **Upload** — client → documents (HTTP). The version row and an outbox row are written in one transaction; the blob goes to Garage; the relay publishes `documents.version.uploaded.v1`.
+2. **Extraction** — processing consumes the upload event, reads the blob, extracts text, stores it in Garage, publishes `processing.text.extracted.v1` or `.failed.v1`.
 3. **Status** — documents consumes processing events and updates `processing_status`.
 4. **Indexing** — search consumes extraction events and indexes the latest version; at query time it asks documents (gRPC) to drop trashed documents and enrich results.
 5. **Audit** — audit consumes every event.
@@ -25,16 +25,16 @@ Main flows:
 
 | Service | Roles | Owns | Depends on |
 |---|---|---|---|
-| documents | `serve`, `consume` (p2), `worker` (p5) | folders, documents, versions, blobs, retention policies, outbox | Postgres, MinIO, RabbitMQ, Temporal |
-| processing | `consume`, later `worker` (p5) | extraction results, inbox | MinIO, RabbitMQ, Temporal |
-| search | `serve`, `consume` | search index (Postgres FTS) | Postgres, RabbitMQ, documents (gRPC) |
-| audit | `serve`, `consume` | audit log | Postgres, RabbitMQ |
+| documents | `serve`, `consume` (p2), `worker` (p5) | folders, documents, versions, blobs, retention policies, outbox | Postgres, Garage, Kafka, Temporal |
+| processing | `consume`, later `worker` (p5) | extraction results, inbox | Garage, Kafka, Temporal |
+| search | `serve`, `consume` | search index (Postgres FTS) | Postgres, Kafka, documents (gRPC) |
+| audit | `serve`, `consume` | audit log | Postgres, Kafka |
 
 ## Local infrastructure (docker compose)
 
 - **Postgres** — one database per service on one instance.
-- **MinIO** — S3-compatible storage, with a bucket bootstrap.
-- **RabbitMQ** — with the management UI.
+- **Garage** — S3-compatible storage (ADR-010), with a layout, key and bucket bootstrap.
+- **Kafka** — KRaft mode, single broker, explicit topic bootstrap (ADR-011). Web UI to be decided.
 - **Temporal dev server** — `temporal server start-dev`, from phase 5.
 - **grafana/otel-lgtm** — OTel collector + Grafana + Tempo + Loki + Prometheus in one container.
 
@@ -55,7 +55,7 @@ Nothing else without an explicit decision in `DECISIONS.md`.
 5. **Errors** — a `DomainError` hierarchy with stable codes, mapped by adapters:
    - HTTP → `application/problem+json`
    - gRPC → status code + details
-   - consumers → ack / retry with backoff / dead-letter
+   - consumers → commit offset / retry topic with backoff / dead-letter topic
 6. **Event envelope**
 
    ```
@@ -64,7 +64,7 @@ Nothing else without an explicit decision in `DECISIONS.md`.
    ```
 
    Trace context travels in message headers (W3C `traceparent`), not in the payload.
-7. **Reliability** — transactional outbox in producers; inbox table in consumers (dedupe on `event_id`); retries with backoff; one dead-letter queue per consumer queue.
+7. **Reliability** — transactional outbox in producers; inbox table in consumers (dedupe on `event_id`); retries with backoff through retry topics; one dead-letter topic per consumer group. Events are keyed by the aggregate id (e.g. `document_id`) so per-aggregate ordering holds within a partition.
 8. **Health** — `/health/live` (process is alive) and `/health/ready` (dependencies reachable AND not draining).
 9. **Contracts** — `*_api` packages with Pydantic models and Protocols only. Generated `openapi.json` / `asyncapi.json` are committed. CI fails on drift (schemas not regenerated) and on breaking changes.
 10. **Auth** — dev JWT issuer (HS256 in dev). Claims: `sub`, `tenant_id`, `roles`. Validated by the chassis and exposed through DI as a `Principal` in REQUEST scope.

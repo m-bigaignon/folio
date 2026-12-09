@@ -10,8 +10,8 @@ Philosophy: **build by hand, notice the duplication, extract it, then build on t
 
 Goal: a repository where adding a service is boring.
 
-- [ ] **0.1 Workspace** — uv workspace, ruff, pyrefly (strict), pytest (+ cov, sugar, timeout, codspeed), prek hooks (ADR-009). A `justfile` with `up`, `down`, `test`, `lint`, `fmt`, `typecheck`.
-- [ ] **0.2 Local infra** — `deploy/compose/`: Postgres (init script creating one database per service), MinIO (+ bucket bootstrap), RabbitMQ (management UI), grafana/otel-lgtm. Healthchecks on everything.
+- [x] **0.1 Workspace** — uv workspace, ruff, pyrefly (strict), pytest (+ cov, sugar, timeout, codspeed), prek hooks (ADR-009). A `justfile` with `up`, `down`, `test`, `lint`, `fmt`, `typecheck`.
+- [ ] **0.2 Local infra** — `deploy/compose/`: Postgres (init script creating one database per service), Garage (+ layout, key and bucket bootstrap), Kafka in KRaft mode (+ topic bootstrap, UI to be decided), grafana/otel-lgtm. Healthchecks on everything.
 - [ ] **0.3 CI skeleton** — lint, typecheck and tests on every push.
 
 **Exit:** `just up` brings all infra up healthy and Grafana is reachable; `just lint typecheck test` passes; CI is green.
@@ -25,11 +25,11 @@ Goal: one real service with **no shared library**. Duplicate freely; log every c
 
 - [ ] **1.1 Skeleton** — FastAPI app, pydantic-settings config validated at boot, Dishka container (APP/REQUEST scopes), structlog JSON logs, `/health/live` and `/health/ready`.
 - [ ] **1.2 Folders & documents** — SQLAlchemy models, Alembic migrations, repositories, CRUD endpoints. Domain errors mapped to problem+json.
-- [ ] **1.3 Versions & storage** — streamed multipart upload to MinIO, sha256, version listing, streamed download, duplicate detection.
+- [ ] **1.3 Versions & storage** — streamed multipart upload to Garage, sha256, version listing, streamed download, duplicate detection.
 - [ ] **1.4 Trash** — soft delete, restore, list filters.
 - [ ] **1.5 Graceful shutdown** — run uvicorn programmatically; on SIGTERM fail readiness, drain, close the container.
 
-**Exit:** upload → list → download → trash → restore works over HTTP; integration tests run against real Postgres and MinIO; killing the process mid-upload leaves no orphan rows or half-committed versions.
+**Exit:** upload → list → download → trash → restore works over HTTP; integration tests run against real Postgres and Garage; killing the process mid-upload leaves no orphan rows or half-committed versions.
 **Learn:** Dishka scopes with FastAPI, async SQLAlchemy sessions, streaming uploads, process lifecycle.
 
 ---
@@ -38,13 +38,13 @@ Goal: one real service with **no shared library**. Duplicate freely; log every c
 
 Goal: a second service, the first async flow, and the reliability patterns.
 
-- [ ] **2.1 Outbox in documents** — outbox table written in the same transaction as the version; a relay publishes to RabbitMQ through FastStream.
-- [ ] **2.2 Processing consumer** — FastStream subscriber on `documents.version.uploaded.v1`: fetch the blob, extract text (txt, PDF), store the text in MinIO, publish `processing.text.extracted.v1` or `.failed.v1`.
-- [ ] **2.3 Idempotency & failure** — inbox table (dedupe on `event_id`), retries with backoff, dead-letter queue, a poison-message test.
+- [ ] **2.1 Outbox in documents** — outbox table written in the same transaction as the version; a relay publishes to Kafka through FastStream.
+- [ ] **2.2 Processing consumer** — FastStream subscriber on `documents.version.uploaded.v1`: fetch the blob, extract text (txt, PDF), store the text in Garage, publish `processing.text.extracted.v1` or `.failed.v1`.
+- [ ] **2.3 Idempotency & failure** — inbox table (dedupe on `event_id`), retries with backoff via retry topics, a dead-letter topic, a poison-message test (it must not block its partition).
 - [ ] **2.4 Status back-propagation** — documents gains a `consume` role and updates `processing_status` from processing events.
 - [ ] **2.5 One trace across the hop** — OTel context from the HTTP upload through the outbox, the broker and the consumer, visible as a single trace in Grafana/Tempo.
 
-**Exit:** uploading a PDF ends with `processing_status=done`; redelivering the same message is a no-op; a corrupt file ends in the DLQ with status `failed`; one end-to-end trace.
+**Exit:** uploading a PDF ends with `processing_status=done`; redelivering the same message is a no-op; a corrupt file ends in the dead-letter topic with status `failed`; one end-to-end trace.
 **Learn:** outbox/inbox, at-least-once delivery, FastStream + Dishka, context propagation over messages.
 
 ---

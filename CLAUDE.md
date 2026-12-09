@@ -25,8 +25,8 @@ Default: **mentor mode**.
 ## Stack
 
 - Python 3.13+, uv workspace, ruff, pyrefly (strict preset), pytest (+ coverage, pytest-cov, pytest-sugar, pytest-timeout, pytest-codspeed), prek — see ADR-009
-- FastAPI · Pydantic v2 · pydantic-settings · Dishka · FastStream (RabbitMQ) · SQLAlchemy 2 async + Alembic · asyncpg
-- MinIO (S3-compatible) for blobs and extracted text
+- FastAPI · Pydantic v2 · pydantic-settings · Dishka · FastStream (Kafka, ADR-011) · SQLAlchemy 2 async + Alembic · asyncpg
+- Garage (S3-compatible, ADR-010) for blobs and extracted text
 - Temporal Python SDK from phase 5
 - structlog + OpenTelemetry; local backend: grafana/otel-lgtm
 - These libraries move fast. **Check current docs before relying on an API from memory** — e.g. the Dishka ↔ FastStream integration now lives in the separate `dishka-faststream` package.
@@ -38,7 +38,7 @@ Default: **mentor mode**.
 - One image per service; runtime roles are CLI subcommands (`serve`, `consume`, `worker`).
 - Each service owns its database. No cross-service DB access — use APIs or events.
 - Events: versioned names (`documents.version.uploaded.v1`), standard envelope (ARCHITECTURE.md), published through the transactional outbox, consumed idempotently via an inbox.
-- Errors: typed domain errors with stable codes; adapters map them (problem+json, gRPC status, ack/retry/DLQ).
+- Errors: typed domain errors with stable codes; adapters map them (problem+json, gRPC status, commit/retry topic/dead-letter topic).
 - Config is validated at startup. A bad config crashes the process at boot, not on the first request.
 - Strict typing; no `Any` leaking out of adapters.
 - Contract packages (`*_api`) never depend on implementation packages. Committed schemas (`openapi.json`, `asyncapi.json`) are always regenerated, never hand-edited.

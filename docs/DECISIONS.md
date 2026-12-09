@@ -52,3 +52,23 @@ Format: context → decision → consequences. Append new entries at the bottom.
 - Type checking: **pyrefly** with `preset = "strict"`, replacing pyright.
 - Tests: pytest with `coverage`, `pytest-cov`, `pytest-sugar`, `pytest-timeout`, `pytest-codspeed`.
 **Consequences.** Pyrefly's strict preset differs from pyright strict (different rule bundle), so "strict typing" means whatever pyrefly strict reports. Per-path strictness cannot use a preset in `[[sub-config]]`; overrides need explicit error severities. Benchmarks use `@pytest.mark.benchmark` and run as ordinary tests unless `--codspeed` is passed.
+
+## ADR-010 — Garage instead of MinIO
+
+**Context.** ADR-002 picked MinIO as the S3-compatible blob store. The choice of S3 implementation is a learning opportunity in itself, and the services only depend on the S3 API.
+**Decision.** Supersedes the MinIO part of ADR-002. Use **Garage** (Deuxfleurs, Rust, S3-compatible) for blobs and extracted text, locally and in later phases.
+**Consequences.**
+- Services still talk plain S3; nothing in `domain/` changes. Endpoint, region and path-style addressing come from config.
+- Garage needs an explicit bootstrap: cluster layout (assign + apply), an access key, buckets, and key permissions on them. That becomes part of the compose init in 0.2.
+- Garage implements a subset of S3: no bucket versioning, no object lock, no bucket notifications. Folio's versions live in Postgres and retention/legal hold run through Temporal timers (5.4), so none of these are relied on — but they must stay that way.
+
+## ADR-011 — Kafka instead of RabbitMQ
+
+**Context.** ADR-002 picked RabbitMQ for its explicit dead-letter and retry semantics. The goal here is learning, and Kafka is the more common event backbone to learn.
+**Decision.** Supersedes the RabbitMQ part of ADR-002. Use **Kafka** (KRaft mode, no ZooKeeper) through FastStream's Kafka integration. Topics are created explicitly, not auto-created.
+**Consequences.**
+- Kafka has no broker-side dead-lettering or delayed redelivery. Retries with backoff and dead-lettering become application work: retry topics and a dead-letter topic (DLT) per consumer group. This is the main extra cost, and the main thing to learn, in 2.3.
+- A message that keeps failing blocks its partition (head-of-line blocking) until it is retried elsewhere or dead-lettered.
+- The partition key decides ordering. Keying by `document_id` gives per-document ordering, which status back-propagation (2.4) relies on.
+- Delivery stays at-least-once: offsets are committed after processing, so the inbox (ADR-006) is still required.
+- Still open: the FastStream Kafka backend (aiokafka-based `faststream.kafka` vs librdkafka-based `faststream.confluent`), and which web UI (if any) replaces the RabbitMQ management UI. Decide in 0.2.
