@@ -10,7 +10,6 @@ members = ["services/*/*"]
 [dependency-groups]
 dev = [
   "coverage>=7.18.0",
-  "just>=0.8.165",
   "prek>=0.6.1",
   "pyrefly>=1.5.3",
   "pytest>=9.2.0",
@@ -19,4 +18,59 @@ dev = [
   "pytest-sugar>=1.1.1",
   "pytest-timeout>=2.4.0",
   "ruff>=0.17.6",
+  "rust-just>=1.59.0",
 ]
+
+[tool.ruff]
+line-length = 100
+src = ["services/*/*/src"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W",  # pycodestyle
+  "F",       # pyflakes
+  "I",       # isort
+  "N",       # pep8-naming
+  "UP",      # pyupgrade
+  "B",       # bugbear
+  "C4",      # comprehensions
+  "SIM",     # simplify
+  "RET",     # return
+  "PIE",     # misc lints
+  "PT",      # pytest style
+  "PTH",     # pathlib over os.path
+  "DTZ",     # naive datetimes
+  "TC",      # type-checking-only imports
+  "ASYNC",   # async pitfalls
+  "S",       # bandit (security)
+  "T20",     # print
+  "ERA",     # commented-out code
+  "RUF",     # ruff-specific
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101"]  # assert is the point of a test
+
+[tool.pyrefly]
+preset = "strict"
+project-includes = ["services"]
+
+[tool.pytest]
+minversion = "9.0"
+testpaths = ["services"]
+addopts = ["--import-mode=importlib", "-ra"]
+strict = true
+timeout = "30"  # plugin options are typed as strings
+markers = [
+  "integration: needs real infrastructure (Postgres, MinIO, RabbitMQ)",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["services"]
+omit = ["*/tests/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@overload"]
