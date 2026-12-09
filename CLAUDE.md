@@ -55,4 +55,11 @@ Default: **mentor mode**.
 - `/milestone [id]` — plan the current (or given) milestone.
 - `/milestone-done` — verify exit criteria, tick the roadmap, update the journal.
 
-Task-runner commands (`just up`, `just test`, …) are created in milestone 0.1 — list them here once they exist.
+Task runner: `just` (installed in the dev group — run through `uv run just …` or with the venv active). `just` alone lists recipes.
+
+- `just sync` — install all workspace members + dev tools from the lockfile
+- `just fmt` / `just lint` — ruff format + fix / ruff check + format check
+- `just typecheck` — pyrefly (strict preset)
+- `just test [args]` · `just cov [args]` · `just bench [args]` — pytest, with coverage, with CodSpeed
+- `just hooks` — run every prek hook on all files
+- `just up` / `just down` — local infra via docker compose (from milestone 0.2)
