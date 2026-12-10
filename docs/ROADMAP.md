@@ -11,7 +11,7 @@ Philosophy: **build by hand, notice the duplication, extract it, then build on t
 Goal: a repository where adding a service is boring.
 
 - [x] **0.1 Workspace** — uv workspace, ruff, pyrefly (strict), pytest (+ cov, sugar, timeout, codspeed), prek hooks (ADR-009). A `justfile` with `up`, `down`, `test`, `lint`, `fmt`, `typecheck`.
-- [ ] **0.2 CI** — GitHub Actions: lint, typecheck and tests on every push.
+- [x] **0.2 CI** — GitHub Actions: lint, typecheck and tests on every push.
 
 **Exit:** `just lint typecheck test` passes locally and CI is green.
 **Learn:** uv workspaces, GitHub Actions with uv.
