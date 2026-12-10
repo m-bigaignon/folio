@@ -72,3 +72,9 @@ Format: context → decision → consequences. Append new entries at the bottom.
 - The partition key decides ordering. Keying by `document_id` gives per-document ordering, which status back-propagation (2.4) relies on.
 - Delivery stays at-least-once: offsets are committed after processing, so the inbox (ADR-006) is still required.
 - Still open: the FastStream Kafka backend (aiokafka-based `faststream.kafka` vs librdkafka-based `faststream.confluent`), and which web UI (if any) replaces the RabbitMQ management UI. Decide in 0.2.
+
+## ADR-012 — Infrastructure just in time; one service hardened step by step
+
+**Context.** The first roadmap set up all local infrastructure (Postgres, Garage, Kafka, otel-lgtm) in phase 0, before any feature needed it, and spread the service-level concerns across several phases. That front-loads configuration whose purpose hasn't been felt yet and makes it hard to see where the project stands.
+**Decision.** Phase 0 is reduced to the workspace and CI. Phase 1 takes **one service** (`documents`) through a ladder of milestones, **one concern each** (skeleton, DI, persistence, errors, integration tests, lifecycle, telemetry, image, storage, auth), on a deliberately narrow feature set. Each piece of infrastructure joins `deploy/compose/` in the milestone whose feature first needs it. The second service arrives with the first event (phase 2), because the cross-service concerns only exist between two services. HTTP auth moves from phase 6 to 1.10; a first image moves from phase 7 to 1.8.
+**Consequences.** Complements ADR-007: the chassis is still extracted only after two services exist (phase 3). Decisions tied to infrastructure are taken when it arrives: Postgres users per database in 1.3, bucket ownership in 1.9, topic layout, Kafka client and Kafka UI in 2.1 (ADR-011's "decide in 0.2" now means 2.1).

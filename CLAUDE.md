@@ -62,4 +62,4 @@ Task runner: `just` (installed in the dev group — run through `uv run just …
 - `just typecheck` — pyrefly (strict preset)
 - `just test [args]` · `just cov [args]` · `just bench [args]` — pytest, with coverage, with CodSpeed
 - `just hooks` — run every prek hook on all files
-- `just up` / `just down` — local infra via docker compose (from milestone 0.2)
+- `just up` / `just down` — local infra via docker compose (from milestone 1.3; services join as milestones need them)
