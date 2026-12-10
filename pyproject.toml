@@ -3,6 +3,10 @@ name = "folio"
 version = "0.1.0"
 readme = "README.md"
 requires-python = ">=3.13"
+dependencies = ["documents"]
+
+[tool.uv.sources]
+documents = { workspace = true }
 
 [tool.uv.workspace]
 members = ["services/*/*"]
@@ -27,29 +31,30 @@ src = ["services/*/*/src"]
 
 [tool.ruff.lint]
 select = [
-  "E", "W",  # pycodestyle
-  "F",       # pyflakes
-  "I",       # isort
-  "N",       # pep8-naming
-  "UP",      # pyupgrade
-  "B",       # bugbear
-  "C4",      # comprehensions
-  "SIM",     # simplify
-  "RET",     # return
-  "PIE",     # misc lints
-  "PT",      # pytest style
-  "PTH",     # pathlib over os.path
-  "DTZ",     # naive datetimes
-  "TC",      # type-checking-only imports
-  "ASYNC",   # async pitfalls
-  "S",       # bandit (security)
-  "T20",     # print
-  "ERA",     # commented-out code
-  "RUF",     # ruff-specific
+  "E",
+  "W",     # pycodestyle
+  "F",     # pyflakes
+  "I",     # isort
+  "N",     # pep8-naming
+  "UP",    # pyupgrade
+  "B",     # bugbear
+  "C4",    # comprehensions
+  "SIM",   # simplify
+  "RET",   # return
+  "PIE",   # misc lints
+  "PT",    # pytest style
+  "PTH",   # pathlib over os.path
+  "DTZ",   # naive datetimes
+  "TC",    # type-checking-only imports
+  "ASYNC", # async pitfalls
+  "S",     # bandit (security)
+  "T20",   # print
+  "ERA",   # commented-out code
+  "RUF",   # ruff-specific
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101"]  # assert is the point of a test
+"**/tests/**" = ["S101"] # assert is the point of a test
 
 [tool.pyrefly]
 preset = "strict"
@@ -60,10 +65,8 @@ minversion = "9.0"
 testpaths = ["services"]
 addopts = ["--import-mode=importlib", "-ra"]
 strict = true
-timeout = "30"  # plugin options are typed as strings
-markers = [
-  "integration: needs real infrastructure (Postgres, MinIO, RabbitMQ)",
-]
+timeout = "30"                                                                 # plugin options are typed as strings
+markers = ["integration: needs real infrastructure (Postgres, RustFS, Kafka)"]
 
 [tool.coverage.run]
 branch = true
