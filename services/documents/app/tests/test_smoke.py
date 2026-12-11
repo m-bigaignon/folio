@@ -1,5 +1,10 @@
-import documents
+import pytest
+
+from documents.conf.settings import Settings
 
 
-def test_package_is_importable() -> None:
-    assert documents.__name__ == "documents"
+@pytest.mark.env(DOCUMENTS_ENVIRONMENT="prod")
+def test_env():
+    settings = Settings()
+    assert settings.log_level == "debug"
+    assert settings.environment == "test"

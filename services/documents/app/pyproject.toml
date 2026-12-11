@@ -3,7 +3,12 @@ name = "documents"
 version = "0.1.0"
 description = "Folio documents service: folders, documents, versions, blobs."
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+  "environs>=15.3.0",
+  "fastapi[standard]>=0.166.0",
+  "pydantic-settings>=2.16.4",
+  "structlog>=26.1.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14"]
